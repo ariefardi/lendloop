@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-wall: #f3f5f7;
+  --color-surface: #ffffff;
+  --color-ink: #14202b;
+  --color-muted: #52616f;
+  --color-line: #d5dce2;
+  --color-board: #24405c;
+  --color-tool: #ffc42e;
+  --color-tool-dark: #f0b00f;
+  --color-ok: #17613a;
+  --color-danger: #a8261c;
+}
+
+@theme inline {
+  --font-sans: var(--font-archivo);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-wall);
+  color: var(--color-ink);
+}
+
+button:not(:disabled),
+select,
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-board);
+  outline-offset: 2px;
+}
+
+/* The workshop wall every tool hangs on. */
+@utility pegboard {
+  background-color: var(--color-board);
+  background-image: radial-gradient(circle, rgb(8 20 32 / 0.55) 2px, transparent 2.5px);
+  background-size: 20px 20px;
+  background-position: center;
+}
+
+/* Archivo's width axis, for headings that read like shop signage. */
+@utility signage {
+  font-stretch: 118%;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

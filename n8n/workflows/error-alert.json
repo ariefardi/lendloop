@@ -1,0 +1,63 @@
+{
+  "id": "lendloopError001",
+  "name": "LendLoop: error alert",
+  "nodes": [
+    {
+      "id": "a-workflow-failed",
+      "name": "A workflow failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "email-the-operator",
+      "name": "Email the operator",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <no-reply@lendloop.test>",
+        "toEmail": "operator@lendloop.test",
+        "subject": "={{ 'Workflow failed: ' + $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "={{ 'Step: ' + ($json.execution?.lastNodeExecuted ?? 'start') + '\\nError: ' + ($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown') + '\\nDetails: ' + ($json.execution?.url ?? 'open the n8n executions list') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop: email"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "A workflow failed": {
+      "main": [
+        [
+          {
+            "node": "Email the operator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

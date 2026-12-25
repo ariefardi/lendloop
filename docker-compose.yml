@@ -1,0 +1,47 @@
+# Local automation stack. Start it with ./n8n/setup.sh, which creates n8n/.env first.
+name: lendloop
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.7.6
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      # Workflows read this address through $env. It is the only value they need, so
+      # keep secrets out of this block: they live in n8n credentials.
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:?Run ./n8n/setup.sh first}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      GENERIC_TIMEZONE: ${TIMEZONE:-UTC}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      # Executions contain names and emails: keep failures only, for a week.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+
+  # Catches every email locally. Nothing reaches a real inbox. http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  # Only for ./n8n/tunnel.sh: lets Convex in the cloud reach /webhook/ and nothing else.
+  gateway:
+    image: caddy:2.11.9-alpine
+    profiles: [tunnel]
+    volumes:
+      - ./n8n/Caddyfile:/etc/caddy/Caddyfile:ro
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate --url http://gateway:80
+    depends_on: [gateway]
+
+volumes:
+  n8n_data:

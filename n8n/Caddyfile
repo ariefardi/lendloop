@@ -1,0 +1,6 @@
+:80 {
+	handle /webhook/* {
+		reverse_proxy n8n:5678
+	}
+	respond 404
+}
