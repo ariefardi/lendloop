@@ -23,54 +23,54 @@ These cover what the automated tests cannot: the screens, Clerk sign-in and the 
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| M1 | Open the app signed out | Available tools show name and category only: no owner, description or request button | [ ] |
-| M2 | Sign in | The tabs appear, with All tools open | [ ] |
-| M3 | Sign out | The public page returns and the tabs are gone | [ ] |
+| M1 | Open the app signed out | Available tools show name and category only: no owner, description or request button | [x] |
+| M2 | Sign in | The tabs appear, with All tools open | [x] |
+| M3 | Sign out | The public page returns and the tabs are gone | [x] |
 
 ### Listings
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| M4 | My listings, List a tool, fill in the form, save | The form closes and the tool appears as Available | [ ] |
-| M5 | List a tool with an empty name | The browser asks for a name and nothing is saved | [ ] |
-| M6 | Edit your tool, change its name, save | The new name shows without a page reload | [ ] |
-| M7 | Remove your tool and confirm | The tool disappears from My listings and All tools | [ ] |
-| M8 | In All tools, choose each category, then All | Only matching tools show, and All shows every tool | [ ] |
-| M25 | With more than 8 tools listed, use Next and Previous in All tools | Each page shows up to 8 tools, none repeat, and a category filter starts at page 1 | [ ] |
+| M4 | My listings, List a tool, fill in the form, save | The form closes and the tool appears as Available | [x] |
+| M5 | List a tool with an empty name | The browser asks for a name and nothing is saved | [x] |
+| M6 | Edit your tool, change its name, save | The new name shows without a page reload | [x] |
+| M7 | Remove your tool and confirm | The tool disappears from My listings and All tools | [x] |
+| M8 | In All tools, choose each category, then All | Only matching tools show, and All shows every tool | [x] |
+| M25 | With more than 8 tools listed, use Next and Previous in All tools | Each page shows up to 8 tools, none repeat, and a category filter starts at page 1 | [x] |
 
 ### Borrowing
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| M9 | Request a neighbor's available tool | "Request sent" shows, and My requests lists it as Waiting for an answer | [ ] |
-| M10 | Request the same tool again after a page reload | An error says you already have a pending request | [ ] |
-| M11 | Look at your own tool and at a tool on loan | Neither has a Request to borrow button | [ ] |
-| M12 | Incoming requests, Approve one | It becomes On loan, the tool is marked On loan, and the tab's number goes down by one | [ ] |
-| M13 | Incoming requests, Decline one | It becomes Declined and the tool stays Available | [ ] |
-| M14 | Mark an active loan as returned | It becomes Returned and the tool is Available again | [ ] |
+| M9 | Request a neighbor's available tool | "Request sent" shows, and My requests lists it as Waiting for an answer | [x] |
+| M10 | Request the same tool again after a page reload | An error says you already have a pending request | [x] |
+| M11 | Look at your own tool and at a tool on loan | Neither has a Request to borrow button | [x] |
+| M12 | Incoming requests, Approve one | It becomes On loan, the tool is marked On loan, and the tab's number goes down by one | [x] |
+| M13 | Incoming requests, Decline one | It becomes Declined and the tool stays Available | [x] |
+| M14 | Mark an active loan as returned | It becomes Returned and the tool is Available again | [x] |
 
 ### Admin
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| M15 | **Admin**: switch Trusted Lender on for a neighbor | The badge appears on that neighbor's tools | [ ] |
-| M16 | **Admin**: remove a neighbor's tool from All tools | It disappears for everyone | [ ] |
-| M17 | Sign in as a member | There is no Admin tab, and no Remove button on other people's tools | [ ] |
-| M26 | **Admin**: with more than 8 loans, use Next and Previous under All loans | Each page shows up to 8 loans, and none repeat | [ ] |
-| M18 | **Admin**: look at the tabs and at any available tool | Only All tools and Admin show, with no Request to borrow button | [ ] |
+| M15 | **Admin**: switch Trusted Lender on for a neighbor | The badge appears on that neighbor's tools | [x] |
+| M16 | **Admin**: remove a neighbor's tool from All tools | It disappears for everyone | [x] |
+| M17 | Sign in as a member | There is no Admin tab, and no Remove button on other people's tools | [x] |
+| M26 | **Admin**: with more than 8 loans, use Next and Previous under All loans | Each page shows up to 8 loans, and none repeat | [x] |
+| M18 | **Admin**: look at the tabs and at any available tool | Only All tools and Admin show, with no Request to borrow button | [x] |
 
 ### Automation
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| M19 | Do M9, then open Mailpit | The tool's owner got one email, and the loan shows "Request notice sent" | [ ] |
-| M20 | Do M12, then open Mailpit | The borrower got one email | [ ] |
-| M21 | In n8n, use Run now on the overdue reminders workflow, twice | Each overdue loan gets one email that day, not two | [ ] |
-| M22 | Stop n8n, request a tool, start n8n within 10 minutes | The email arrives once, after a retry | [ ] |
+| M19 | Do M9, then open Mailpit | The tool's owner got one email, and the loan shows "Request notice sent" | [x] |
+| M20 | Do M12, then open Mailpit | The borrower got one email | [x] |
+| M21 | In n8n, use Run now on the overdue reminders workflow, twice | Each overdue loan gets one email that day, not two | [x] |
+| M22 | Stop n8n, request a tool, start n8n within 10 minutes | The email arrives once, after a retry | [x] |
 
 ### Layout
 
 | ID | Steps | Expected result | Pass |
 | --- | --- | --- | --- |
-| M23 | Open every tab at phone width | Nothing is cut off, and only the tab bar scrolls sideways | [ ] |
-| M24 | Do M9 with the keyboard only | Every control can be reached, and the focused one is clearly visible | [ ] |
+| M23 | Open every tab at phone width | Nothing is cut off, and only the tab bar scrolls sideways | [x] |
+| M24 | Do M9 with the keyboard only | Every control can be reached, and the focused one is clearly visible | [x] |

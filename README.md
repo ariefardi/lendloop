@@ -173,7 +173,7 @@ One gap remains. If n8n stops after a reminder email leaves but before it report
 - **Email:** a real provider with idempotency keys, a verified domain, and an unsubscribe option for reminders.
 - **Abuse:** rate limits on listings, requests and the webhook.
 - **Operations:** alerts that do not depend on the same mail server, secret rotation that accepts the old and new key for a short time, and an audit log of admin actions.
-- **Scale:** pagination, reminders in each borrower's time zone, and date-range bookings.
+- **Scale:** a paged member list, reminders in each borrower's time zone, and date-range bookings.
 - **Privacy:** a retention period for returned loans and their automation history.
 
 ## Use of AI
