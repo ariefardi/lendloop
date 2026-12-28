@@ -162,7 +162,7 @@ One gap remains. If n8n stops after a reminder email leaves but before it report
 ## Known limits
 
 - A tool has one active loan at a time, so there are no advance bookings.
-- Tools are paged. Loan and member lists show the newest 100 to 200 items, and each reminder run handles 100 overdue loans.
+- Tools and loans are paged. The admin's member list shows the newest 200 accounts, and each reminder run handles 100 overdue loans.
 - "Overdue" is decided in UTC.
 - n8n compares signatures with `===`, which is not constant-time. Convex uses a constant-time check.
 

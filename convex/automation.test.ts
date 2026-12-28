@@ -79,7 +79,7 @@ test("delivery retries, then shows as failed", async () => {
   await drain();
   expect(fetchMock).toHaveBeenCalledTimes(5);
   expect(await rows()).toMatchObject([{ status: "failed", attempts: 5, error: "n8n answered 503." }]);
-  const [loan] = await borrower.query(api.loans.listMine, {});
+  const [loan] = (await borrower.query(api.loans.listMine, { paginationOpts: { numItems: 10, cursor: null } })).page;
   expect(loan.activity).toMatchObject([{ event: "requested", status: "failed" }]);
   expect(JSON.stringify(loan)).not.toContain("503");
 });

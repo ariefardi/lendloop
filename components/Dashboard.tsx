@@ -3,10 +3,10 @@
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { LoanCard } from "./LoanCard";
+import { LoanTable } from "./LoanTable";
 import { categories, sentence, ToolForm, type Tool } from "./ToolForm";
-import { firstLoad, ToolTable } from "./ToolTable";
-import { ErrorText, List, panel, primary, rows, useSubmit } from "./ui";
+import { ToolTable } from "./ToolTable";
+import { ErrorText, firstLoad, List, panel, primary, rows, useSubmit } from "./ui";
 
 // Admins only moderate, so they get their own tabs. Convex enforces the same split.
 const memberViews = ["All tools", "My listings", "My requests", "Incoming requests"] as const;
@@ -18,8 +18,7 @@ export function Dashboard() {
   const ensure = useMutation(api.users.ensure);
   const { error, submit } = useSubmit();
   const [view, setView] = useState<View>("All tools");
-  const incoming = useQuery(api.loans.listIncoming, me?.role === "user" ? {} : "skip");
-  const waiting = incoming?.filter((loan) => loan.status === "pending").length ?? 0;
+  const waiting = useQuery(api.loans.waitingCount, me?.role === "user" ? {} : "skip") ?? 0;
 
   useEffect(() => {
     void submit(() => ensure());
@@ -106,17 +105,17 @@ function MyListings() {
 }
 
 function MyRequests() {
-  const loans = useQuery(api.loans.listMine);
-  return <List items={loans} className={rows} empty="You have not requested any tools. Find one in All tools.">{(loan) => <LoanCard loan={loan} />}</List>;
+  const loans = usePaginatedQuery(api.loans.listMine, {}, firstLoad);
+  return <LoanTable loans={loans} empty="You have not requested any tools. Find one in All tools." />;
 }
 
 function Incoming() {
-  const loans = useQuery(api.loans.listIncoming);
-  return <List items={loans} className={rows} empty="No requests yet. They show up here when a neighbor asks for one of your tools.">{(loan) => <LoanCard loan={loan} canManage />}</List>;
+  const loans = usePaginatedQuery(api.loans.listIncoming, {}, firstLoad);
+  return <LoanTable loans={loans} canManage empty="No requests yet. They show up here when a neighbor asks for one of your tools." />;
 }
 
 function Admin() {
-  const loans = useQuery(api.loans.listAll);
+  const loans = usePaginatedQuery(api.loans.listAll, {}, firstLoad);
   const users = useQuery(api.users.list);
   const setTrusted = useMutation(api.users.setTrustedLender);
   const { pending, error, submit } = useSubmit();
@@ -137,7 +136,7 @@ function Admin() {
         )}
       </List>
       <h2 className="text-xl font-bold">All loans</h2>
-      <List items={loans} className={rows} empty="No loans yet.">{(loan) => <LoanCard loan={loan} />}</List>
+      <LoanTable loans={loans} empty="No loans yet." />
     </>
   );
 }

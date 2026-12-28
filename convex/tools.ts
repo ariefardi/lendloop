@@ -1,9 +1,10 @@
-import { paginationOptsValidator, type PaginationOptions } from "convex/server";
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { notify } from "./automation";
 import { requireMember, requireUser } from "./lib/auth";
+import { paged } from "./lib/paging";
 import { category, condition } from "./schema";
 
 const fields = { name: v.string(), category, condition, description: v.string() };
@@ -46,25 +47,16 @@ export const listPublic = query({
   },
 });
 
-// The page size comes from the browser, so it is capped here.
-const capped = (opts: PaginationOptions) => ({ ...opts, numItems: Math.min(opts.numItems, 100) });
-
 export const list = query({
   args: { category: v.optional(category), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const wanted = args.category;
-    const result = await (wanted
-      ? ctx.db
-          .query("tools")
-          .withIndex("by_category", (q) => q.eq("removed", false).eq("category", wanted))
-      : ctx.db
-          .query("tools")
-          .withIndex("by_removed", (q) => q.eq("removed", false))
-    )
-      .order("desc")
-      .paginate(capped(args.paginationOpts));
-    return { ...result, page: await Promise.all(result.page.map((tool) => withOwner(ctx, tool, user._id))) };
+    const tools = ctx.db.query("tools");
+    const source = wanted
+      ? tools.withIndex("by_category", (q) => q.eq("removed", false).eq("category", wanted)).order("desc")
+      : tools.withIndex("by_removed", (q) => q.eq("removed", false)).order("desc");
+    return await paged(source, args.paginationOpts, (tool) => withOwner(ctx, tool, user._id));
   },
 });
 
@@ -72,12 +64,11 @@ export const listMine = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
     const user = await requireUser(ctx);
-    const result = await ctx.db
+    const source = ctx.db
       .query("tools")
       .withIndex("by_owner", (q) => q.eq("ownerId", user._id).eq("removed", false))
-      .order("desc")
-      .paginate(capped(paginationOpts));
-    return { ...result, page: await Promise.all(result.page.map((tool) => withOwner(ctx, tool, user._id))) };
+      .order("desc");
+    return await paged(source, paginationOpts, (tool) => withOwner(ctx, tool, user._id));
   },
 });
 

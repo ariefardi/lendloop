@@ -12,6 +12,7 @@ import type * as automation from "../automation.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_hmac from "../lib/hmac.js";
+import type * as lib_paging from "../lib/paging.js";
 import type * as loans from "../loans.js";
 import type * as seed from "../seed.js";
 import type * as tools from "../tools.js";
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/hmac": typeof lib_hmac;
+  "lib/paging": typeof lib_paging;
   loans: typeof loans;
   seed: typeof seed;
   tools: typeof tools;

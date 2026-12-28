@@ -1,5 +1,6 @@
 "use client";
 
+import type { UsePaginatedQueryResult } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useState, type ReactNode } from "react";
 
@@ -49,6 +50,42 @@ export function List<T extends { _id: string }>({ items, empty, className, child
 }) {
   if (!items?.length) return <Blank loading={!items}>{empty}</Blank>;
   return <ul className={className}>{items.map((item) => <li key={item._id}>{children(item)}</li>)}</ul>;
+}
+
+const PAGE_SIZE = 8;
+/** One item more than a page shows, which tells whether there is a next page. */
+export const firstLoad = { initialNumItems: PAGE_SIZE + 1 };
+
+/** Splits a paged Convex query into pages, loading more only when they are opened. */
+export function usePages<T>({ results, status, loadMore }: UsePaginatedQueryResult<T>) {
+  const [wanted, setWanted] = useState(1);
+  // Stays on the last loaded page while the next one loads, or after a removal empties a page.
+  const page = Math.max(1, Math.min(wanted, Math.ceil(results.length / PAGE_SIZE)));
+  const hasNext = results.length > page * PAGE_SIZE || status === "CanLoadMore";
+  return {
+    items: results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    loading: results.length === 0 && status !== "Exhausted",
+    pager: {
+      page,
+      hasNext,
+      onPrevious: () => setWanted(page - 1),
+      onNext: () => {
+        setWanted(page + 1);
+        if (results.length <= (page + 1) * PAGE_SIZE) loadMore(PAGE_SIZE);
+      },
+    },
+  };
+}
+
+export function Pager({ page, hasNext, onPrevious, onNext }: ReturnType<typeof usePages>["pager"]) {
+  if (page === 1 && !hasNext) return null;
+  return (
+    <nav aria-label="Pages" className="flex items-center justify-end gap-3">
+      <p role="status" className="mr-auto text-sm text-muted tabular-nums">Page {page}</p>
+      <button className={button} disabled={page === 1} onClick={onPrevious}>Previous</button>
+      <button className={button} disabled={!hasNext} onClick={onNext}>Next</button>
+    </nav>
+  );
 }
 
 export const rows = "divide-y divide-line rounded-lg border border-line bg-surface";

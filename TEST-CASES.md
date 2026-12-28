@@ -56,6 +56,7 @@ These cover what the automated tests cannot: the screens, Clerk sign-in and the 
 | M15 | **Admin**: switch Trusted Lender on for a neighbor | The badge appears on that neighbor's tools | [ ] |
 | M16 | **Admin**: remove a neighbor's tool from All tools | It disappears for everyone | [ ] |
 | M17 | Sign in as a member | There is no Admin tab, and no Remove button on other people's tools | [ ] |
+| M26 | **Admin**: with more than 8 loans, use Next and Previous under All loans | Each page shows up to 8 loans, and none repeat | [ ] |
 | M18 | **Admin**: look at the tabs and at any available tool | Only All tools and Admin show, with no Request to borrow button | [ ] |
 
 ### Automation

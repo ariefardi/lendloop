@@ -92,11 +92,11 @@ test("bad requests are rejected", async () => {
 test("loan lists and admin views stay private", async () => {
   const { borrower, stranger, admin, owner, dates } = await setup();
   await borrower.mutation(api.loans.request, dates);
-  expect(await stranger.query(api.loans.listMine, {})).toEqual([]);
-  expect(await stranger.query(api.loans.listIncoming, {})).toEqual([]);
-  expect(await owner.query(api.loans.listIncoming, {})).toHaveLength(1);
-  expect(await admin.query(api.loans.listAll, {})).toHaveLength(1);
-  await expect(stranger.query(api.loans.listAll, {})).rejects.toThrow("Admins only");
+  expect((await stranger.query(api.loans.listMine, first())).page).toEqual([]);
+  expect((await stranger.query(api.loans.listIncoming, first())).page).toEqual([]);
+  expect((await owner.query(api.loans.listIncoming, first())).page).toHaveLength(1);
+  expect((await admin.query(api.loans.listAll, first())).page).toHaveLength(1);
+  await expect(stranger.query(api.loans.listAll, first())).rejects.toThrow("Admins only");
   await expect(stranger.query(api.users.list, {})).rejects.toThrow("Admins only");
   const me = await stranger.query(api.users.me, {});
   await expect(
@@ -153,14 +153,14 @@ test("a declined tool stays available and can be requested again", async () => {
   await owner.mutation(api.loans.respond, { loanId, approve: false });
   expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
   await borrower.mutation(api.loans.request, dates);
-  expect((await borrower.query(api.loans.listMine, {})).map((loan) => loan.status)).toEqual(["pending", "declined"]);
+  expect((await borrower.query(api.loans.listMine, first())).page.map((loan) => loan.status)).toEqual(["pending", "declined"]);
 });
 
 test("removing a tool declines its open requests and keeps loan history", async () => {
   const { owner, borrower, stranger, dates, toolId } = await setup();
   await borrower.mutation(api.loans.request, dates);
   await owner.mutation(api.tools.remove, { toolId });
-  expect(await borrower.query(api.loans.listMine, {})).toMatchObject([
+  expect((await borrower.query(api.loans.listMine, first())).page).toMatchObject([
     { toolName: "Drill", status: "declined", activity: [{ event: "declined" }, { event: "requested" }] },
   ]);
   await expect(stranger.mutation(api.loans.request, dates)).rejects.toThrow("Tool not found");
@@ -172,7 +172,7 @@ test("a loan can still be returned after an admin removes its tool", async () =>
   await owner.mutation(api.loans.respond, { loanId, approve: true });
   await admin.mutation(api.tools.remove, { toolId });
   await owner.mutation(api.loans.markReturned, { loanId });
-  expect(await borrower.query(api.loans.listMine, {})).toMatchObject([{ status: "returned" }]);
+  expect((await borrower.query(api.loans.listMine, first())).page).toMatchObject([{ status: "returned" }]);
   expect(await t.query(api.tools.listPublic, {})).toEqual([]);
 });
 
@@ -209,4 +209,24 @@ test("tool pages cover every listing once, and one page is never huge", async ()
   expect([one.page.length, two.page.length, two.isDone]).toEqual([80, 41, true]);
   expect(new Set([...one.page, ...two.page].map((tool) => tool._id)).size).toBe(121);
   expect((await owner.query(api.tools.listMine, first(5000))).page).toHaveLength(100);
+});
+
+test("the waiting count covers only the owner's unanswered requests", async () => {
+  const { owner, borrower, stranger, dates } = await setup();
+  const loanId = await borrower.mutation(api.loans.request, dates);
+  await stranger.mutation(api.loans.request, dates);
+  expect(await owner.query(api.loans.waitingCount, {})).toBe(2);
+  expect(await borrower.query(api.loans.waitingCount, {})).toBe(0);
+  await owner.mutation(api.loans.respond, { loanId, approve: false });
+  expect(await owner.query(api.loans.waitingCount, {})).toBe(1);
+});
+
+test("a page range from the browser cannot exceed the cap", async () => {
+  const { owner, borrower } = await setup();
+  for (let index = 0; index < 120; index++) await owner.mutation(api.tools.create, { ...drill, name: `Tool ${index}` });
+  const one = await borrower.query(api.tools.list, first(80));
+  const two = await borrower.query(api.tools.list, { paginationOpts: { numItems: 80, cursor: one.continueCursor } });
+  const range = (endCursor: string) => ({ paginationOpts: { numItems: 1, cursor: null, endCursor } });
+  expect((await borrower.query(api.tools.list, range(one.continueCursor))).page).toHaveLength(80);
+  await expect(borrower.query(api.tools.list, range(two.continueCursor))).rejects.toThrow("too large");
 });

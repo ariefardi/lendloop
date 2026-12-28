@@ -6,28 +6,15 @@ import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { ToolIcon } from "./ToolIcon";
 import { sentence, ToolForm, type Tool } from "./ToolForm";
-import { Blank, button, ErrorText, field, label, primary, today, useSubmit } from "./ui";
-
-const PAGE_SIZE = 8;
-/** One tool more than a page shows, which tells whether there is a next page. */
-export const firstLoad = { initialNumItems: PAGE_SIZE + 1 };
+import { Blank, button, ErrorText, field, label, Pager, primary, today, usePages, useSubmit } from "./ui";
 
 export function ToolTable({ tools, isAdmin = false, empty }: {
   tools: UsePaginatedQueryResult<Tool>;
   isAdmin?: boolean;
   empty: string;
 }) {
-  const { results, status, loadMore } = tools;
-  const [wanted, setWanted] = useState(1);
-  if (results.length === 0) return <Blank loading={status !== "Exhausted"}>{empty}</Blank>;
-
-  // Stays on the last loaded page while the next one loads, or after a removal empties a page.
-  const page = Math.min(wanted, Math.ceil(results.length / PAGE_SIZE));
-  const hasNext = results.length > page * PAGE_SIZE || status === "CanLoadMore";
-  function next() {
-    setWanted(page + 1);
-    if (results.length <= (page + 1) * PAGE_SIZE) loadMore(PAGE_SIZE);
-  }
+  const { items, loading, pager } = usePages(tools);
+  if (items.length === 0) return <Blank loading={loading}>{empty}</Blank>;
 
   return (
     <div className="grid gap-4">
@@ -44,19 +31,13 @@ export function ToolTable({ tools, isAdmin = false, empty }: {
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((tool) => (
+            {items.map((tool) => (
               <ToolRow key={tool._id} tool={tool} isAdmin={isAdmin} />
             ))}
           </tbody>
         </table>
       </div>
-      {(page > 1 || hasNext) && (
-        <nav aria-label="Pages" className="flex items-center justify-end gap-3">
-          <p role="status" className="mr-auto text-sm text-muted tabular-nums">Page {page}</p>
-          <button className={button} disabled={page === 1} onClick={() => setWanted(page - 1)}>Previous</button>
-          <button className={button} disabled={!hasNext} onClick={next}>Next</button>
-        </nav>
-      )}
+      <Pager {...pager} />
     </div>
   );
 }

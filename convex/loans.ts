@@ -1,8 +1,10 @@
+import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { notify, recentActivity } from "./automation";
 import { requireAdmin, requireMember, requireUser } from "./lib/auth";
+import { paged } from "./lib/paging";
 
 const DAY_MS = 86_400_000;
 const MAX_LOAN_DAYS = 90;
@@ -117,37 +119,50 @@ export const markReturned = mutation({
   },
 });
 
+const pageArgs = { paginationOpts: paginationOptsValidator };
+
 export const listMine = query({
-  args: {},
-  handler: async (ctx) => {
+  args: pageArgs,
+  handler: async (ctx, { paginationOpts }) => {
     const user = await requireUser(ctx);
-    const loans = await ctx.db
+    const source = ctx.db
       .query("loans")
       .withIndex("by_borrower", (q) => q.eq("borrowerId", user._id))
-      .order("desc")
-      .take(100);
-    return await Promise.all(loans.map((loan) => describe(ctx, loan)));
+      .order("desc");
+    return await paged(source, paginationOpts, (loan) => describe(ctx, loan));
   },
 });
 
 export const listIncoming = query({
+  args: pageArgs,
+  handler: async (ctx, { paginationOpts }) => {
+    const user = await requireUser(ctx);
+    const source = ctx.db
+      .query("loans")
+      .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
+      .order("desc");
+    return await paged(source, paginationOpts, (loan) => describe(ctx, loan));
+  },
+});
+
+/** Requests the caller still has to answer. Counts up to 100. */
+export const waitingCount = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireUser(ctx);
-    const loans = await ctx.db
+    const waiting = await ctx.db
       .query("loans")
-      .withIndex("by_owner", (q) => q.eq("ownerId", user._id))
-      .order("desc")
+      .withIndex("by_owner_status", (q) => q.eq("ownerId", user._id).eq("status", "pending"))
       .take(100);
-    return await Promise.all(loans.map((loan) => describe(ctx, loan)));
+    return waiting.length;
   },
 });
 
 export const listAll = query({
-  args: {},
-  handler: async (ctx) => {
+  args: pageArgs,
+  handler: async (ctx, { paginationOpts }) => {
     await requireAdmin(ctx);
-    const loans = await ctx.db.query("loans").order("desc").take(100);
-    return await Promise.all(loans.map((loan) => describe(ctx, loan)));
+    const source = ctx.db.query("loans").order("desc");
+    return await paged(source, paginationOpts, (loan) => describe(ctx, loan));
   },
 });
