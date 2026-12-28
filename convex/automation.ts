@@ -13,6 +13,7 @@ import { sign } from "./lib/hmac";
 
 const MAX_ATTEMPTS = 5;
 const FIRST_RETRY_MS = 10_000;
+const RESULT_TIMEOUT_MS = 30 * 60_000;
 
 /**
  * Records a notification and schedules its delivery. Both commit together with
@@ -116,7 +117,23 @@ export const accepted = internalMutation({
   handler: async (ctx, { eventId }) => {
     const row = await ctx.db.get("automations", eventId);
     // n8n may already have reported the result.
-    if (row?.status === "queued") await finish(ctx, eventId, { status: "accepted", attempts: row.attempts + 1 });
+    if (row?.status !== "queued") return null;
+    await finish(ctx, eventId, { status: "accepted", attempts: row.attempts + 1 });
+    await ctx.scheduler.runAfter(RESULT_TIMEOUT_MS, internal.automation.expire, { eventId });
+    return null;
+  },
+});
+
+/**
+ * Marks an event as failed when n8n took it but never reported back, for example
+ * because it stopped halfway. A late "sent" still replaces this in recordResult.
+ */
+export const expire = internalMutation({
+  args: { eventId: v.id("automations") },
+  handler: async (ctx, { eventId }) => {
+    const row = await ctx.db.get("automations", eventId);
+    if (row?.status !== "queued" && row?.status !== "accepted") return null;
+    await finish(ctx, eventId, { status: "failed", error: "n8n did not report a result." });
     return null;
   },
 });
@@ -158,16 +175,18 @@ export const claimReminders = internalMutation({
         .withIndex("by_reminder", (q) => q.eq("loanId", loan._id).eq("reminderDay", today))
         .unique();
       if (existing?.status === "sent") continue;
-      const eventId =
-        existing?._id ??
-        (await ctx.db.insert("automations", {
+      let eventId = existing?._id;
+      if (!eventId) {
+        eventId = await ctx.db.insert("automations", {
           loanId: loan._id,
           event: "reminder",
           reminderDay: today,
           status: "queued",
           attempts: 0,
           updatedAt: Date.now(),
-        }));
+        });
+        await ctx.scheduler.runAfter(RESULT_TIMEOUT_MS, internal.automation.expire, { eventId });
+      }
       const [tool, borrower] = await Promise.all([
         ctx.db.get("tools", loan.toolId),
         ctx.db.get("users", loan.borrowerId),

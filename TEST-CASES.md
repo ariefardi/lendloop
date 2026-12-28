@@ -11,7 +11,10 @@ Run `npm test`. The backend rules run against an in-memory Convex, and n8n is re
 | Listings | Owner-only edits, text limits, category filter, removal | `convex/access.test.ts` |
 | Loans | Owner-only answers, no double lending, date rules, decline, return | `convex/access.test.ts` |
 | Admin | Remove any listing, Trusted Lender, admin-only lists, no lending or borrowing | `convex/access.test.ts` |
-| Notices | Right recipient, minimal signed payload, retries, final failure | `convex/automation.test.ts` |
+| Paging | Pages cover every tool once, and oversized pages are refused | `convex/access.test.ts` |
+| Waiting count | Only the owner's unanswered requests | `convex/access.test.ts` |
+| Sample data | Loads once, tools and loans agree | `convex/access.test.ts` |
+| Notices | Right recipient, minimal signed payload, retries, final failure, no result from n8n | `convex/automation.test.ts` |
 | Reminders | One per loan per day, none for returned loans or loans due today | `convex/automation.test.ts` |
 | Endpoints | Wrong, old and reused signatures are rejected | `convex/automation.test.ts` |
 

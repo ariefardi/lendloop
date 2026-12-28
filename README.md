@@ -138,7 +138,7 @@ Every rule is checked in Convex. The UI only hides buttons that would fail.
 
 **Reminders.** Every day at 9:00, n8n asks Convex for overdue loans, emails each borrower, and reports each result.
 
-**Failures.** Every message has a status in Convex: `queued`, `accepted`, `sent` or `failed`. Members see it on the loan, such as "Reminder sent 2 days ago". A failed run also triggers the error workflow, which emails the operator. n8n keeps the failed execution.
+**Failures.** Every message has a status in Convex: `queued`, `accepted`, `sent` or `failed`. Members see it on the loan, such as "Reminder sent 2 days ago". If n8n accepts an event but reports nothing within 30 minutes, for example because it stopped halfway, Convex marks it `failed`. A late "sent" still replaces that. A failed run also triggers the error workflow, which emails the operator. n8n keeps the failed execution.
 
 **No duplicates**
 

@@ -55,9 +55,10 @@ test("a request sends one signed event with only the needed fields", async () =>
     async () => new Response(null, { status: 202 }),
   );
   vi.stubGlobal("fetch", fetchMock);
-  const { request, rows, drain } = await setup();
+  const { t, request, rows } = await setup();
   await request();
-  await drain();
+  vi.runOnlyPendingTimers();
+  await t.finishInProgressScheduledFunctions();
   expect(fetchMock).toHaveBeenCalledTimes(1);
   const init = fetchMock.mock.calls[0][1];
   const body = init.body as string;
@@ -82,6 +83,31 @@ test("delivery retries, then shows as failed", async () => {
   const [loan] = (await borrower.query(api.loans.listMine, { paginationOpts: { numItems: 10, cursor: null } })).page;
   expect(loan.activity).toMatchObject([{ event: "requested", status: "failed" }]);
   expect(JSON.stringify(loan)).not.toContain("503");
+});
+
+test("an event n8n never reports on shows as failed, and a late result still counts", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 202 })));
+  const { t, owner, request, rows, drain, post } = await setup();
+  const report = (eventId: string) => post("/automation/result", JSON.stringify({ eventId, status: "sent" }));
+  const loanId = await request();
+  await drain();
+  const [notice] = await rows();
+  expect(notice).toMatchObject({ status: "failed", error: "n8n did not report a result." });
+  await report(notice._id);
+  expect(await rows()).toMatchObject([{ status: "sent" }]);
+
+  await owner.mutation(api.loans.respond, { loanId, approve: true });
+  await drain();
+  await t.run((ctx) => ctx.db.patch("loans", loanId, { startDate: day(-3), endDate: day(-1) }));
+  await post("/automation/overdue", "");
+  await drain();
+  const reminder = async () => (await rows()).find((row) => row.event === "reminder")!;
+  expect(await reminder()).toMatchObject({ status: "failed" });
+  // The next run that day offers it again, and a result that arrives in time is kept.
+  await post("/automation/overdue", "");
+  await report((await reminder())._id);
+  await drain();
+  expect(await reminder()).toMatchObject({ status: "sent" });
 });
 
 test("endpoints reject bad, old and reused signatures", async () => {
