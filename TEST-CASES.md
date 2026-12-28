@@ -36,6 +36,7 @@ These cover what the automated tests cannot: the screens, Clerk sign-in and the 
 | M6 | Edit your tool, change its name, save | The new name shows without a page reload | [ ] |
 | M7 | Remove your tool and confirm | The tool disappears from My listings and All tools | [ ] |
 | M8 | In All tools, choose each category, then All | Only matching tools show, and All shows every tool | [ ] |
+| M25 | With more than 8 tools listed, use Next and Previous in All tools | Each page shows up to 8 tools, none repeat, and a category filter starts at page 1 | [ ] |
 
 ### Borrowing
 

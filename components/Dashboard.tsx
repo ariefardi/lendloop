@@ -1,12 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { LoanCard } from "./LoanCard";
-import { ToolCard } from "./ToolCard";
 import { categories, sentence, ToolForm, type Tool } from "./ToolForm";
-import { ErrorText, List, panel, primary, rows, toolGrid, useSubmit } from "./ui";
+import { firstLoad, ToolTable } from "./ToolTable";
+import { ErrorText, List, panel, primary, rows, useSubmit } from "./ui";
 
 // Admins only moderate, so they get their own tabs. Convex enforces the same split.
 const memberViews = ["All tools", "My listings", "My requests", "Incoming requests"] as const;
@@ -56,7 +56,7 @@ export function Dashboard() {
           ))}
         </div>
       </nav>
-      <section aria-label={view} className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-10">
+      <section aria-label={view} className="mx-auto grid w-full max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="signage text-3xl">{view}</h1>
         {view === "All tools" && <AllTools isAdmin={isAdmin} />}
         {view === "My listings" && <MyListings />}
@@ -70,7 +70,7 @@ export function Dashboard() {
 
 function AllTools({ isAdmin }: { isAdmin: boolean }) {
   const [category, setCategory] = useState("");
-  const tools = useQuery(api.tools.list, category ? { category: category as Tool["category"] } : {});
+  const tools = usePaginatedQuery(api.tools.list, category ? { category: category as Tool["category"] } : {}, firstLoad);
   return (
     <>
       <div role="group" aria-label="Filter by category" className="flex flex-wrap gap-2">
@@ -85,13 +85,13 @@ function AllTools({ isAdmin }: { isAdmin: boolean }) {
           </button>
         ))}
       </div>
-      <List items={tools} className={toolGrid} empty={isAdmin ? "No tools here yet." : "No tools here yet. List one of yours in My listings."}>{(tool) => <ToolCard tool={tool} isAdmin={isAdmin} />}</List>
+      <ToolTable key={category} tools={tools} isAdmin={isAdmin} empty={isAdmin ? "No tools here yet." : "No tools here yet. List one of yours in My listings."} />
     </>
   );
 }
 
 function MyListings() {
-  const tools = useQuery(api.tools.listMine);
+  const tools = usePaginatedQuery(api.tools.listMine, {}, firstLoad);
   const [adding, setAdding] = useState(false);
   return (
     <>
@@ -100,7 +100,7 @@ function MyListings() {
       ) : (
         <div><button className={primary} onClick={() => setAdding(true)}>List a tool</button></div>
       )}
-      <List items={tools} className={toolGrid} empty="You have not listed any tools. Start with the one you use least.">{(tool) => <ToolCard tool={tool} />}</List>
+      <ToolTable tools={tools} empty="You have not listed any tools. Start with the one you use least." />
     </>
   );
 }

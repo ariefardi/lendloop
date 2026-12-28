@@ -1,3 +1,4 @@
+import { paginationOptsValidator, type PaginationOptions } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
@@ -45,37 +46,38 @@ export const listPublic = query({
   },
 });
 
-// ponytail: newest 100 only, switch to paginate() when a neighborhood lists more.
+// The page size comes from the browser, so it is capped here.
+const capped = (opts: PaginationOptions) => ({ ...opts, numItems: Math.min(opts.numItems, 100) });
+
 export const list = query({
-  args: { category: v.optional(category) },
+  args: { category: v.optional(category), paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const wanted = args.category;
-    const tools = wanted
-      ? await ctx.db
+    const result = await (wanted
+      ? ctx.db
           .query("tools")
           .withIndex("by_category", (q) => q.eq("removed", false).eq("category", wanted))
-          .order("desc")
-          .take(100)
-      : await ctx.db
+      : ctx.db
           .query("tools")
           .withIndex("by_removed", (q) => q.eq("removed", false))
-          .order("desc")
-          .take(100);
-    return await Promise.all(tools.map((tool) => withOwner(ctx, tool, user._id)));
+    )
+      .order("desc")
+      .paginate(capped(args.paginationOpts));
+    return { ...result, page: await Promise.all(result.page.map((tool) => withOwner(ctx, tool, user._id))) };
   },
 });
 
 export const listMine = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
     const user = await requireUser(ctx);
-    const tools = await ctx.db
+    const result = await ctx.db
       .query("tools")
       .withIndex("by_owner", (q) => q.eq("ownerId", user._id).eq("removed", false))
       .order("desc")
-      .take(100);
-    return await Promise.all(tools.map((tool) => withOwner(ctx, tool, user._id)));
+      .paginate(capped(paginationOpts));
+    return { ...result, page: await Promise.all(result.page.map((tool) => withOwner(ctx, tool, user._id))) };
   },
 });
 

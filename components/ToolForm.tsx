@@ -5,7 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
 import { button, ErrorText, field, label, primary, useSubmit } from "./ui";
 
-export type Tool = FunctionReturnType<typeof api.tools.list>[number];
+export type Tool = FunctionReturnType<typeof api.tools.list>["page"][number];
 export const categories = ["power tools", "garden", "kitchen", "camping", "other"] as const;
 export const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 const conditions = ["like new", "good", "worn"] as const;

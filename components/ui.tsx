@@ -35,21 +35,22 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return children ? <p role="alert" className="text-sm font-medium text-danger">{children}</p> : null;
 }
 
-/** Loading and empty states shared by every list. */
+/** What a list or table shows while it loads or has nothing in it. */
+export function Blank({ loading, children }: { loading: boolean; children: ReactNode }) {
+  if (loading) return <p role="status" className="py-10 text-muted">Loading…</p>;
+  return <div className="rounded-lg border border-dashed border-muted/50 px-6 py-12 text-center text-muted">{children}</div>;
+}
+
 export function List<T extends { _id: string }>({ items, empty, className, children }: {
   items: T[] | undefined;
   empty: ReactNode;
   className: string;
   children: (item: T) => ReactNode;
 }) {
-  if (!items) return <p role="status" className="py-10 text-muted">Loading…</p>;
-  if (items.length === 0) {
-    return <div className="rounded-lg border border-dashed border-muted/50 px-6 py-12 text-center text-muted">{empty}</div>;
-  }
+  if (!items?.length) return <Blank loading={!items}>{empty}</Blank>;
   return <ul className={className}>{items.map((item) => <li key={item._id}>{children(item)}</li>)}</ul>;
 }
 
-export const toolGrid = "grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3";
 export const rows = "divide-y divide-line rounded-lg border border-line bg-surface";
 
 /** Today in the visitor's own time zone, as YYYY-MM-DD. */

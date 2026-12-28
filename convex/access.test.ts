@@ -6,6 +6,7 @@ import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
 const drill = { name: "Drill", category: "power tools", condition: "good", description: "18V" } as const;
+const first = (numItems = 100) => ({ paginationOpts: { numItems, cursor: null as string | null } });
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 // Keeps scheduled notifications from running after a test ends.
@@ -32,14 +33,14 @@ async function setup() {
 test("visitors see only name and category, and can do nothing else", async () => {
   const { t, dates } = await setup();
   expect(await t.query(api.tools.listPublic, {})).toEqual([{ name: "Drill", category: "power tools" }]);
-  await expect(t.query(api.tools.list, {})).rejects.toThrow("sign in");
+  await expect(t.query(api.tools.list, first())).rejects.toThrow("sign in");
   await expect(t.mutation(api.tools.create, drill)).rejects.toThrow("sign in");
   await expect(t.mutation(api.loans.request, dates)).rejects.toThrow("sign in");
 });
 
 test("signed-in lists never include emails", async () => {
   const { borrower, admin } = await setup();
-  const seen = [await borrower.query(api.tools.list, {}), await admin.query(api.users.list, {})];
+  const seen = [await borrower.query(api.tools.list, first()), await admin.query(api.users.list, {})];
   expect(JSON.stringify(seen)).not.toContain("@example.com");
 });
 
@@ -49,7 +50,7 @@ test("users change only their own listings, admins can remove any", async () => 
   await expect(stranger.mutation(api.tools.remove, { toolId })).rejects.toThrow("your own");
   await expect(admin.mutation(api.tools.update, { toolId, ...drill })).rejects.toThrow("your own");
   await admin.mutation(api.tools.remove, { toolId });
-  expect(await stranger.query(api.tools.list, {})).toEqual([]);
+  expect((await stranger.query(api.tools.list, first())).page).toEqual([]);
 });
 
 test("only the tool's owner answers a request or marks it returned", async () => {
@@ -121,7 +122,7 @@ test("sample data runs once and keeps tools and loans in step", async () => {
 test("owners edit their own listing, and bad text is rejected", async () => {
   const { owner, toolId } = await setup();
   await owner.mutation(api.tools.update, { toolId, ...drill, name: "  Hammer drill  ", condition: "worn" });
-  expect(await owner.query(api.tools.listMine, {})).toMatchObject([{ name: "Hammer drill", condition: "worn", mine: true }]);
+  expect((await owner.query(api.tools.listMine, first())).page).toMatchObject([{ name: "Hammer drill", condition: "worn", mine: true }]);
   for (const name of ["   ", "x".repeat(81)]) {
     await expect(owner.mutation(api.tools.create, { ...drill, name })).rejects.toThrow("1 to 80");
   }
@@ -131,9 +132,9 @@ test("owners edit their own listing, and bad text is rejected", async () => {
 test("the category filter returns only that category", async () => {
   const { owner, borrower } = await setup();
   await owner.mutation(api.tools.create, { ...drill, name: "Tent", category: "camping" });
-  expect(await borrower.query(api.tools.list, {})).toHaveLength(2);
-  expect(await borrower.query(api.tools.list, { category: "camping" })).toMatchObject([{ name: "Tent" }]);
-  expect(await borrower.query(api.tools.list, { category: "garden" })).toEqual([]);
+  expect((await borrower.query(api.tools.list, first())).page).toHaveLength(2);
+  expect((await borrower.query(api.tools.list, { ...first(), category: "camping" })).page).toMatchObject([{ name: "Tent" }]);
+  expect((await borrower.query(api.tools.list, { ...first(), category: "garden" })).page).toEqual([]);
 });
 
 test("the Trusted Lender badge follows the admin's choice", async () => {
@@ -141,7 +142,7 @@ test("the Trusted Lender badge follows the admin's choice", async () => {
   const userId = (await owner.query(api.users.me, {}))!._id;
   for (const trusted of [true, false]) {
     await admin.mutation(api.users.setTrustedLender, { userId, trusted });
-    expect(await borrower.query(api.tools.list, {})).toMatchObject([{ trustedLender: trusted }]);
+    expect((await borrower.query(api.tools.list, first())).page).toMatchObject([{ trustedLender: trusted }]);
   }
 });
 
@@ -198,4 +199,14 @@ test("admins moderate but cannot lend or borrow", async () => {
   await expect(promote(owner)).rejects.toThrow("separate account");
   await expect(promote(borrower)).rejects.toThrow("separate account");
   await promote(stranger);
+});
+
+test("tool pages cover every listing once, and one page is never huge", async () => {
+  const { owner, borrower } = await setup();
+  for (let index = 0; index < 120; index++) await owner.mutation(api.tools.create, { ...drill, name: `Tool ${index}` });
+  const one = await borrower.query(api.tools.list, first(80));
+  const two = await borrower.query(api.tools.list, { paginationOpts: { numItems: 80, cursor: one.continueCursor } });
+  expect([one.page.length, two.page.length, two.isDone]).toEqual([80, 41, true]);
+  expect(new Set([...one.page, ...two.page].map((tool) => tool._id)).size).toBe(121);
+  expect((await owner.query(api.tools.listMine, first(5000))).page).toHaveLength(100);
 });
