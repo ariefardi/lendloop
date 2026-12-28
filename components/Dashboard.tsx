@@ -8,15 +8,17 @@ import { ToolCard } from "./ToolCard";
 import { categories, sentence, ToolForm, type Tool } from "./ToolForm";
 import { ErrorText, List, panel, primary, rows, toolGrid, useSubmit } from "./ui";
 
-const views = ["All tools", "My listings", "My requests", "Incoming requests"] as const;
-type View = (typeof views)[number] | "Admin";
+// Admins only moderate, so they get their own tabs. Convex enforces the same split.
+const memberViews = ["All tools", "My listings", "My requests", "Incoming requests"] as const;
+const adminViews = ["All tools", "Admin"] as const;
+type View = (typeof memberViews)[number] | (typeof adminViews)[number];
 
 export function Dashboard() {
   const me = useQuery(api.users.me);
   const ensure = useMutation(api.users.ensure);
   const { error, submit } = useSubmit();
   const [view, setView] = useState<View>("All tools");
-  const incoming = useQuery(api.loans.listIncoming, me ? {} : "skip");
+  const incoming = useQuery(api.loans.listIncoming, me?.role === "user" ? {} : "skip");
   const waiting = incoming?.filter((loan) => loan.status === "pending").length ?? 0;
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function Dashboard() {
     );
   }
   const isAdmin = me.role === "admin";
-  const shown: View[] = isAdmin ? [...views, "Admin"] : [...views];
+  const shown: readonly View[] = isAdmin ? adminViews : memberViews;
 
   return (
     <>
@@ -57,7 +59,7 @@ export function Dashboard() {
       <section aria-label={view} className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="signage text-3xl">{view}</h1>
         {view === "All tools" && <AllTools isAdmin={isAdmin} />}
-        {view === "My listings" && <MyListings isAdmin={isAdmin} />}
+        {view === "My listings" && <MyListings />}
         {view === "My requests" && <MyRequests />}
         {view === "Incoming requests" && <Incoming />}
         {view === "Admin" && isAdmin && <Admin />}
@@ -83,12 +85,12 @@ function AllTools({ isAdmin }: { isAdmin: boolean }) {
           </button>
         ))}
       </div>
-      <List items={tools} className={toolGrid} empty="No tools here yet. List one of yours in My listings.">{(tool) => <ToolCard tool={tool} isAdmin={isAdmin} />}</List>
+      <List items={tools} className={toolGrid} empty={isAdmin ? "No tools here yet." : "No tools here yet. List one of yours in My listings."}>{(tool) => <ToolCard tool={tool} isAdmin={isAdmin} />}</List>
     </>
   );
 }
 
-function MyListings({ isAdmin }: { isAdmin: boolean }) {
+function MyListings() {
   const tools = useQuery(api.tools.listMine);
   const [adding, setAdding] = useState(false);
   return (
@@ -98,7 +100,7 @@ function MyListings({ isAdmin }: { isAdmin: boolean }) {
       ) : (
         <div><button className={primary} onClick={() => setAdding(true)}>List a tool</button></div>
       )}
-      <List items={tools} className={toolGrid} empty="You have not listed any tools. Start with the one you use least.">{(tool) => <ToolCard tool={tool} isAdmin={isAdmin} />}</List>
+      <List items={tools} className={toolGrid} empty="You have not listed any tools. Start with the one you use least.">{(tool) => <ToolCard tool={tool} />}</List>
     </>
   );
 }
@@ -126,7 +128,7 @@ function Admin() {
       <List items={users} className={rows} empty="No users yet.">
         {(user) => (
           <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 px-5">
-            <span className="font-bold">{user.name}{user.role === "admin" && " (admin)"}</span>
+            <span className="font-bold">{user.name}</span>
             <span className="flex items-center gap-3 text-sm">
               Trusted Lender
               <input type="checkbox" className="size-5 accent-ink" checked={user.trustedLender} disabled={pending} onChange={(e) => submit(() => setTrusted({ userId: user._id, trusted: e.target.checked }))} />

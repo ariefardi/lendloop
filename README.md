@@ -21,7 +21,7 @@ flowchart LR
 | --- | --- |
 | `app/`, `components/` | Pages and UI |
 | `convex/schema.ts` | Tables and indexes |
-| `convex/lib/auth.ts` | `requireUser` and `requireAdmin`, used by every protected function |
+| `convex/lib/auth.ts` | `requireUser`, `requireMember` and `requireAdmin`, used by every protected function |
 | `convex/tools.ts`, `loans.ts`, `users.ts` | Features and their access rules |
 | `convex/automation.ts` | Notification queue, retries, reminders, write-backs |
 | `convex/http.ts` | The two endpoints n8n calls |
@@ -66,11 +66,11 @@ Convex accepts only tokens with this audience. The email lets n8n reach the user
 npm run dev                  # http://localhost:3000
 ```
 
-Sign in once, then find your user id in the `users` table (`npx convex data users`). Make yourself an admin and add sample data:
+Admins cannot lend or borrow, so use two accounts: one member and one admin. Sign in once with each, then find their ids in the `users` table (`npx convex data users`):
 
 ```bash
-npx convex run users:setRole '{"userId":"<id>","role":"admin"}'
-npx convex run seed:demo '{"userId":"<id>"}'
+npx convex run users:setRole '{"userId":"<admin id>","role":"admin"}'
+npx convex run seed:demo '{"userId":"<member id>"}'
 ```
 
 **4. n8n**
@@ -95,6 +95,8 @@ To see reminders without waiting for 9:00, open **LendLoop: overdue reminders** 
 npm test && npm run lint && npm run build
 ```
 
+[TEST-CASES.md](TEST-CASES.md) lists what the tests cover, plus a manual checklist for the screens and n8n.
+
 ## Environment variables
 
 | Name | Where | Purpose |
@@ -113,17 +115,20 @@ npm test && npm run lint && npm run build
 
 Every rule is checked in Convex. The UI only hides buttons that would fail.
 
-| Action | Visitor | User | Admin |
+| Action | Visitor | Member | Admin |
 | --- | --- | --- | --- |
 | See available tools (name and category) | Yes | Yes | Yes |
-| See all tools, list a tool, request a loan | | Yes | Yes |
-| Edit a listing | | Own | Own |
+| See all tools | | Yes | Yes |
+| List a tool, request a loan | | Yes | |
+| Edit a listing | | Own | |
 | Remove a listing | | Own | Any |
-| Approve, decline, mark returned | | Own tools | Own tools |
+| Approve, decline, mark returned | | Own tools | |
 | See loans | | Own | All |
 | Mark a Trusted Lender | | | Yes |
 
 - The caller always comes from the verified Clerk token, never from an argument.
+- Admin accounts only moderate. An admin who wants to borrow uses a separate member account, and an account with listings or open loans cannot be made an admin.
+- Members see no Admin tab, and the admin queries refuse them.
 - Roles live in Convex. Only an internal function can change them, so no browser can.
 - Someone else's loan returns "not found", which does not reveal that it exists.
 

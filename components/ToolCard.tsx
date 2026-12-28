@@ -8,7 +8,7 @@ import { ToolIcon } from "./ToolIcon";
 import { sentence, ToolForm, type Tool } from "./ToolForm";
 import { button, ErrorText, field, label, primary, today, useSubmit } from "./ui";
 
-export function ToolCard({ tool, isAdmin }: { tool: Tool; isAdmin: boolean }) {
+export function ToolCard({ tool, isAdmin = false }: { tool: Tool; isAdmin?: boolean }) {
   const [open, setOpen] = useState<"edit" | "request" | null>(null);
   const [sent, setSent] = useState(false);
   const remove = useMutation(api.tools.remove);
@@ -51,7 +51,7 @@ export function ToolCard({ tool, isAdmin }: { tool: Tool; isAdmin: boolean }) {
             )}
             {open === null && (
               <div className="flex flex-wrap gap-2">
-                {!tool.mine && !tool.onLoan && !sent && (
+                {!isAdmin && !tool.mine && !tool.onLoan && !sent && (
                   <button className={primary} onClick={() => setOpen("request")}>Request to borrow</button>
                 )}
                 {tool.mine && <button className={button} onClick={() => setOpen("edit")}>Edit</button>}

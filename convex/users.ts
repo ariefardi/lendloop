@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { currentUser, requireAdmin } from "./lib/auth";
 
 /** Creates or refreshes the caller's row from the verified Clerk token. */
@@ -34,12 +35,13 @@ export const me = query({
   },
 });
 
+/** Members only: admins are not lenders, so they are left out. */
 export const list = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
     const users = await ctx.db.query("users").order("desc").take(200);
-    return users.map(({ _id, name, role, trustedLender }) => ({ _id, name, role, trustedLender }));
+    return users.filter((user) => user.role === "user").map(({ _id, name, role, trustedLender }) => ({ _id, name, role, trustedLender }));
   },
 });
 
@@ -53,13 +55,31 @@ export const setTrustedLender = mutation({
   },
 });
 
+async function isTrading(ctx: MutationCtx, userId: Id<"users">) {
+  const listing = await ctx.db
+    .query("tools")
+    .withIndex("by_owner", (q) => q.eq("ownerId", userId).eq("removed", false))
+    .first();
+  if (listing) return true;
+  const loans = [
+    ...(await ctx.db.query("loans").withIndex("by_owner", (q) => q.eq("ownerId", userId)).collect()),
+    ...(await ctx.db.query("loans").withIndex("by_borrower", (q) => q.eq("borrowerId", userId)).collect()),
+  ];
+  return loans.some((loan) => loan.status === "pending" || loan.status === "approved");
+}
+
 /**
  * Internal, so no client can call it. Run it from the CLI:
  * npx convex run users:setRole '{"userId":"...","role":"admin"}'
+ * An account with listings or open loans cannot become an admin, because its
+ * neighbors would be left with loans that nobody can manage.
  */
 export const setRole = internalMutation({
   args: { userId: v.id("users"), role: v.union(v.literal("admin"), v.literal("user")) },
   handler: async (ctx, { userId, role }) => {
+    if (role === "admin" && (await isTrading(ctx, userId))) {
+      throw new ConvexError("This account has listings or open loans. Use a separate account for the admin.");
+    }
     await ctx.db.patch("users", userId, { role });
     return null;
   },

@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { notify, recentActivity } from "./automation";
-import { requireAdmin, requireUser } from "./lib/auth";
+import { requireAdmin, requireMember, requireUser } from "./lib/auth";
 
 const DAY_MS = 86_400_000;
 const MAX_LOAN_DAYS = 90;
@@ -47,7 +47,7 @@ async function ownedLoan(ctx: MutationCtx, loanId: Id<"loans">) {
 export const request = mutation({
   args: { toolId: v.id("tools"), startDate: v.string(), endDate: v.string() },
   handler: async (ctx, { toolId, startDate, endDate }) => {
-    const user = await requireUser(ctx);
+    const user = await requireMember(ctx);
     const start = parseDay(startDate);
     const end = parseDay(endDate);
     if (end < start) throw new ConvexError("The end date must be on or after the start date.");

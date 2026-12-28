@@ -117,3 +117,85 @@ test("sample data runs once and keeps tools and loans in step", async () => {
     );
   });
 });
+
+test("owners edit their own listing, and bad text is rejected", async () => {
+  const { owner, toolId } = await setup();
+  await owner.mutation(api.tools.update, { toolId, ...drill, name: "  Hammer drill  ", condition: "worn" });
+  expect(await owner.query(api.tools.listMine, {})).toMatchObject([{ name: "Hammer drill", condition: "worn", mine: true }]);
+  for (const name of ["   ", "x".repeat(81)]) {
+    await expect(owner.mutation(api.tools.create, { ...drill, name })).rejects.toThrow("1 to 80");
+  }
+  await expect(owner.mutation(api.tools.create, { ...drill, description: "x".repeat(501) })).rejects.toThrow("500");
+});
+
+test("the category filter returns only that category", async () => {
+  const { owner, borrower } = await setup();
+  await owner.mutation(api.tools.create, { ...drill, name: "Tent", category: "camping" });
+  expect(await borrower.query(api.tools.list, {})).toHaveLength(2);
+  expect(await borrower.query(api.tools.list, { category: "camping" })).toMatchObject([{ name: "Tent" }]);
+  expect(await borrower.query(api.tools.list, { category: "garden" })).toEqual([]);
+});
+
+test("the Trusted Lender badge follows the admin's choice", async () => {
+  const { owner, borrower, admin } = await setup();
+  const userId = (await owner.query(api.users.me, {}))!._id;
+  for (const trusted of [true, false]) {
+    await admin.mutation(api.users.setTrustedLender, { userId, trusted });
+    expect(await borrower.query(api.tools.list, {})).toMatchObject([{ trustedLender: trusted }]);
+  }
+});
+
+test("a declined tool stays available and can be requested again", async () => {
+  const { t, owner, borrower, dates } = await setup();
+  const loanId = await borrower.mutation(api.loans.request, dates);
+  await expect(owner.mutation(api.loans.markReturned, { loanId })).rejects.toThrow("active loan");
+  await owner.mutation(api.loans.respond, { loanId, approve: false });
+  expect(await t.query(api.tools.listPublic, {})).toHaveLength(1);
+  await borrower.mutation(api.loans.request, dates);
+  expect((await borrower.query(api.loans.listMine, {})).map((loan) => loan.status)).toEqual(["pending", "declined"]);
+});
+
+test("removing a tool declines its open requests and keeps loan history", async () => {
+  const { owner, borrower, stranger, dates, toolId } = await setup();
+  await borrower.mutation(api.loans.request, dates);
+  await owner.mutation(api.tools.remove, { toolId });
+  expect(await borrower.query(api.loans.listMine, {})).toMatchObject([
+    { toolName: "Drill", status: "declined", activity: [{ event: "declined" }, { event: "requested" }] },
+  ]);
+  await expect(stranger.mutation(api.loans.request, dates)).rejects.toThrow("Tool not found");
+});
+
+test("a loan can still be returned after an admin removes its tool", async () => {
+  const { t, owner, borrower, admin, dates, toolId } = await setup();
+  const loanId = await borrower.mutation(api.loans.request, dates);
+  await owner.mutation(api.loans.respond, { loanId, approve: true });
+  await admin.mutation(api.tools.remove, { toolId });
+  await owner.mutation(api.loans.markReturned, { loanId });
+  expect(await borrower.query(api.loans.listMine, {})).toMatchObject([{ status: "returned" }]);
+  expect(await t.query(api.tools.listPublic, {})).toEqual([]);
+});
+
+test("signing in again refreshes the name without a second user or a role change", async () => {
+  const { t, admin } = await setup();
+  const renamed = t.withIdentity({ name: "New name", email: "new@example.com", tokenIdentifier: "test|admin" });
+  await renamed.mutation(api.users.ensure, {});
+  expect(await admin.query(api.users.me, {})).toMatchObject({ name: "New name", role: "admin" });
+  expect(await t.run((ctx) => ctx.db.query("users").collect())).toHaveLength(4);
+});
+
+test("admins moderate but cannot lend or borrow", async () => {
+  const { t, owner, admin, borrower, stranger, dates } = await setup();
+  await expect(admin.mutation(api.tools.create, drill)).rejects.toThrow("cannot lend or borrow");
+  await expect(admin.mutation(api.loans.request, dates)).rejects.toThrow("cannot lend or borrow");
+  const members = await admin.query(api.users.list, {});
+  expect(members.map((user) => user.name).sort()).toEqual(["borrower", "owner", "stranger"]);
+  const adminId = (await admin.query(api.users.me, {}))!._id;
+  await expect(t.mutation(internal.seed.demo, { userId: adminId })).rejects.toThrow("member account");
+
+  const promote = async (user: typeof owner) =>
+    t.mutation(internal.users.setRole, { userId: (await user.query(api.users.me, {}))!._id, role: "admin" });
+  await borrower.mutation(api.loans.request, dates);
+  await expect(promote(owner)).rejects.toThrow("separate account");
+  await expect(promote(borrower)).rejects.toThrow("separate account");
+  await promote(stranger);
+});

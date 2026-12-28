@@ -17,6 +17,13 @@ export async function requireUser(ctx: QueryCtx | MutationCtx) {
   return user;
 }
 
+/** Admins only moderate. To lend or borrow, they use a separate account. */
+export async function requireMember(ctx: QueryCtx | MutationCtx) {
+  const user = await requireUser(ctx);
+  if (user.role === "admin") throw new ConvexError("Admin accounts cannot lend or borrow.");
+  return user;
+}
+
 export async function requireAdmin(ctx: QueryCtx | MutationCtx) {
   const user = await requireUser(ctx);
   if (user.role !== "admin") throw new ConvexError("Admins only.");

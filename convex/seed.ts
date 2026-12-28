@@ -7,7 +7,7 @@ const day = (offset: number) =>
 
 /**
  * Sample neighbors, tools and loans for a development deployment. Internal, so
- * only the CLI can run it. Pass your own user id to get listings and requests too:
+ * only the CLI can run it. Pass your member account's id to get listings and requests too:
  * npx convex run seed:demo '{"userId":"..."}'
  */
 export const demo = internalMutation({
@@ -18,7 +18,11 @@ export const demo = internalMutation({
       .withIndex("by_token", (q) => q.eq("tokenIdentifier", "demo|sari"))
       .unique();
     if (seeded) return "Sample data is already there.";
-    if (userId && !(await ctx.db.get("users", userId))) throw new ConvexError("User not found.");
+    if (userId) {
+      const user = await ctx.db.get("users", userId);
+      if (!user) throw new ConvexError("User not found.");
+      if (user.role === "admin") throw new ConvexError("Admin accounts cannot lend or borrow. Use a member account.");
+    }
 
     // No Clerk account can hold a demo| token, so nobody can sign in as these.
     const neighbor = (key: string, name: string, trustedLender = false) =>

@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { notify } from "./automation";
-import { requireUser } from "./lib/auth";
+import { requireMember, requireUser } from "./lib/auth";
 import { category, condition } from "./schema";
 
 const fields = { name: v.string(), category, condition, description: v.string() };
@@ -82,7 +82,7 @@ export const listMine = query({
 export const create = mutation({
   args: fields,
   handler: async (ctx, args) => {
-    const user = await requireUser(ctx);
+    const user = await requireMember(ctx);
     return await ctx.db.insert("tools", {
       ...clean(args),
       ownerId: user._id,

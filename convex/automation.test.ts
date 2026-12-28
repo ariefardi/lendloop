@@ -123,3 +123,50 @@ test("one reminder per loan per day, however often n8n repeats itself", async ()
   vi.setSystemTime(Date.now() + 86_400_000);
   expect(await claim()).toHaveLength(1);
 });
+
+test("each notice goes to the right person", async () => {
+  const sent: { event: string; recipientEmail: string }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(init.body as string));
+    return new Response(null, { status: 202 });
+  }));
+  const { owner, request, drain } = await setup();
+  const declined = await request();
+  await drain();
+  await owner.mutation(api.loans.respond, { loanId: declined, approve: false });
+  await drain();
+  const approved = await request();
+  await drain();
+  await owner.mutation(api.loans.respond, { loanId: approved, approve: true });
+  await drain();
+  await owner.mutation(api.loans.markReturned, { loanId: approved });
+  await drain();
+  expect(sent.map(({ event, recipientEmail }) => [event, recipientEmail.split("@")[0]])).toEqual([
+    ["requested", "owner"], ["declined", "borrower"], ["requested", "owner"], ["approved", "borrower"], ["returned", "borrower"],
+  ]);
+});
+
+test("a recipient without an email fails at once, without calling n8n", async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+  const { t, request, rows, drain } = await setup();
+  await t.withIdentity({ name: "owner", tokenIdentifier: "test|owner" }).mutation(api.users.ensure, {});
+  await request();
+  await drain();
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(await rows()).toMatchObject([{ status: "failed", attempts: 1 }]);
+});
+
+test("returned loans and loans due today get no reminder", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 202 })));
+  const { t, owner, request, drain, post } = await setup();
+  const loanId = await request();
+  await owner.mutation(api.loans.respond, { loanId, approve: true });
+  await drain();
+  const claim = async () => (await (await post("/automation/overdue", "")).json()).reminders;
+  await t.run((ctx) => ctx.db.patch("loans", loanId, { endDate: day(0) }));
+  expect(await claim()).toEqual([]);
+  await t.run((ctx) => ctx.db.patch("loans", loanId, { startDate: day(-3), endDate: day(-1) }));
+  await owner.mutation(api.loans.markReturned, { loanId });
+  expect(await claim()).toEqual([]);
+});
